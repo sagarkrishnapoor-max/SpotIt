@@ -1,0 +1,1050 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}
+/* student login and registration */
+body:not(.authenticated) header, body:not(.authenticated) main, body:not(.authenticated) footer { display:none !important; }
+.auth-screen { min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px 16px; background:var(--bg); }
+.auth-card { width:100%; max-width:480px; background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:26px; box-shadow:var(--shadow); }
+.auth-brand { display:flex; align-items:center; gap:10px; color:var(--accent); font-family:var(--font-display); font-weight:700; font-size:20px; margin-bottom:8px; }
+.auth-sub { color:var(--muted); font-size:14px; margin-bottom:20px; }
+.auth-card h1 { font-size:25px; margin-bottom:6px; }
+.auth-grid { display:grid; gap:12px; grid-template-columns:1fr 1fr; margin-top:16px; }
+.auth-grid .full { grid-column:1/-1; }
+.auth-card input, .auth-card select { width:100%; background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:11px 12px; }
+.auth-card label span { display:block; font-size:12px; font-weight:600; color:var(--muted); margin-bottom:5px; text-transform:uppercase; letter-spacing:.03em; }
+.auth-switch { text-align:center; color:var(--muted); font-size:14px; margin-top:16px; }
+.auth-switch button { border:0; background:none; color:var(--accent); font-weight:700; text-decoration:underline; cursor:pointer; }
+.auth-error { color:var(--lost); font-size:13px; margin-top:10px; }
+.auth-success { color:var(--returned); font-size:13px; margin-top:10px; }
+.auth-top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.auth-top .btn { margin-left:auto; }
+@media(max-width:480px){ .auth-grid{grid-template-columns:1fr;} .auth-grid .full{grid-column:auto;} .auth-card{padding:20px;} }
+
+</style>
+<title>Campus Lost & Found</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: sticky top bar with two views (Explore, Dashboard); item cards as luggage tags, dashboard as summary-first panels */
+:root {
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface2: #e9edf5;
+  --line: #d8deea;
+  --fg: #141a2b;
+  --muted: #586179;
+  --accent: #2f4fd8;
+  --accent-fg: #ffffff;
+  --accent-soft: #e3e8fc;
+  --lost: #b42335;
+  --lost-bg: #fbe5e9;
+  --found: #1f5fbf;
+  --found-bg: #e0ebfb;
+  --claimed: #86580a;
+  --claimed-bg: #fcefcf;
+  --returned: #17703f;
+  --returned-bg: #ddf2e5;
+  --shadow: 0 8px 30px rgba(20, 26, 43, .18);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1320; --surface: #171c2e; --surface2: #20263b; --line: #2b3350;
+    --fg: #e8ebf5; --muted: #9aa3bd; --accent: #8ea2ff; --accent-fg: #0f1320; --accent-soft: #232c55;
+    --lost: #ff8d9b; --lost-bg: #3a1a22; --found: #8db8ff; --found-bg: #17284a;
+    --claimed: #f0c15c; --claimed-bg: #3a2f12; --returned: #76d49a; --returned-bg: #143222;
+    --shadow: 0 8px 30px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1320; --surface: #171c2e; --surface2: #20263b; --line: #2b3350;
+  --fg: #e8ebf5; --muted: #9aa3bd; --accent: #8ea2ff; --accent-fg: #0f1320; --accent-soft: #232c55;
+  --lost: #ff8d9b; --lost-bg: #3a1a22; --found: #8db8ff; --found-bg: #17284a;
+  --claimed: #f0c15c; --claimed-bg: #3a2f12; --returned: #76d49a; --returned-bg: #143222;
+  --shadow: 0 8px 30px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--surface); }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; line-height: 1.2; }
+p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.in { max-width: 1100px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* top bar */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top .in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding-top: 10px; padding-bottom: 10px; }
+.brand { font-family: var(--font-display); font-weight: 700; font-size: 18px; letter-spacing: -.01em; margin-right: auto; display: flex; align-items: center; gap: 8px; }
+.brand svg { color: var(--accent); }
+.tabs { display: flex; gap: 4px; order: 3; width: 100%; }
+@media (min-width: 640px) { .tabs { order: 0; width: auto; } }
+.tab { text-decoration: none; color: var(--muted); font-weight: 500; padding: 7px 14px; border-radius: 8px; }
+.tab:hover { background: var(--surface2); color: var(--fg); }
+.tab[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 14px; font-weight: 500; }
+.btn:hover { background: var(--surface2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); background: var(--accent); }
+.btn.small { padding: 5px 10px; font-size: 13px; }
+
+main { padding-top: 24px; padding-bottom: 48px; }
+.pagehead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 16px; }
+.pagehead h1 { font-size: 26px; letter-spacing: -.02em; }
+.pagehead p { color: var(--muted); }
+.note { background: var(--surface2); color: var(--muted); border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-bottom: 16px; }
+
+/* filters */
+.filters { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 12px; }
+.filters .search { grid-column: 1 / -1; }
+.field { display: block; min-width: 0; }
+.field > span { display: block; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+input[type="search"], input[type="text"], input[type="date"], select, textarea { width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; min-width: 0; }
+textarea { resize: vertical; min-height: 84px; }
+.seg { display: inline-flex; background: var(--surface2); border-radius: 9px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 6px 14px; border-radius: 7px; color: var(--muted); font-weight: 500; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.count { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* cards */
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.card { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.card:hover { border-color: var(--accent); }
+.tagrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+.code { font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; color: var(--muted); }
+.card h3 { font-size: 17px; }
+.meta { color: var(--muted); font-size: 13px; }
+.desc { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.foot { margin-top: auto; font-size: 12px; color: var(--muted); }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pill.lost { background: var(--lost-bg); color: var(--lost); }
+.pill.found { background: var(--found-bg); color: var(--found); }
+.pill.claimed { background: var(--claimed-bg); color: var(--claimed); }
+.pill.returned { background: var(--returned-bg); color: var(--returned); }
+.empty { text-align: center; color: var(--muted); padding: 48px 16px; border: 1px dashed var(--line); border-radius: 12px; }
+
+/* dashboard */
+.kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 16px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.kpi .n { font-family: var(--font-display); font-size: 32px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.kpi .l { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.kpi.alert .n { color: var(--lost); }
+.kpi.good .n { color: var(--returned); }
+.panels { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); margin-bottom: 14px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+.panel.wide { grid-column: 1 / -1; }
+.panel h2 { font-size: 16px; margin-bottom: 2px; }
+.panel .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); margin-top: 12px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.chart { display: grid; grid-template-columns: 24px 1fr; gap: 8px; }
+.yax { display: flex; flex-direction: column; justify-content: space-between; height: 150px; font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.plot { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; height: 150px; background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 25%; border-bottom: 1px solid var(--line); }
+.col { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
+.col i { display: block; width: 100%; }
+.col i.f { background: var(--found); }
+.col i.l { background: var(--lost); border-radius: 3px 3px 0 0; }
+.xax { grid-column: 2; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px; font-size: 11px; color: var(--muted); text-align: center; font-variant-numeric: tabular-nums; }
+.xax .today { color: var(--fg); font-weight: 700; }
+.stackbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--surface2); gap: 2px; }
+.stackbar i { display: block; height: 100%; }
+.hbars { display: grid; gap: 10px; }
+.hrow { display: grid; grid-template-columns: minmax(88px, 130px) 1fr 28px; align-items: center; gap: 10px; font-size: 14px; }
+.hrow .track { height: 10px; background: var(--surface2); border-radius: 5px; overflow: hidden; }
+.hrow .fill { height: 100%; background: var(--accent); border-radius: 5px; }
+.hrow b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.list li:first-child { border-top: 0; padding-top: 0; }
+.list .what { min-width: 0; flex: 1 1 180px; }
+.list .what b { font-weight: 600; }
+.list .when { color: var(--muted); font-size: 13px; }
+.muted { color: var(--muted); }
+.steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+.steps li::marker { color: var(--accent); font-weight: 700; }
+.panel a, .note a { color: var(--accent); }
+.list li .what .pill { margin-right: 8px; }
+footer.in { padding-bottom: 32px; color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+footer button { border: 0; background: none; color: var(--accent); padding: 0; text-decoration: underline; }
+
+/* overlays */
+.overlay { position: fixed; inset: 0; z-index: 40; background: rgba(10, 14, 28, .55); display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: calc(24px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.overlay[hidden] {
+  display: none !important;
+}
+.sheet { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; width: 100%; max-width: 560px; padding: 20px; box-shadow: var(--shadow); position: relative; }
+.sheet h2 { font-size: 22px; margin: 8px 0 4px; padding-right: 36px; }
+.close { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-size: 18px; line-height: 1; }
+.close:hover { background: var(--surface2); }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 14px 0; font-size: 14px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sheet h3 { font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 18px 0 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.logs { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
+.logs span { color: var(--muted); font-size: 13px; }
+.formgrid { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; margin-top: 14px; }
+.formgrid .full { grid-column: 1 / -1; }
+@media (max-width: 480px) { .formgrid { grid-template-columns: 1fr; } }
+.err { color: var(--lost); font-size: 13px; margin-top: 4px; }
+input[type="file"] { width: 100%; background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; padding: 8px; font-size: 14px; }
+.preview { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 10px; }
+.preview img { max-width: 160px; max-height: 120px; border-radius: 8px; border: 1px solid var(--line); object-fit: cover; }
+.thumb { width: 100%; height: 140px; object-fit: cover; border-radius: 8px; background: var(--surface2); }
+.shot { width: 100%; max-height: 320px; object-fit: contain; border-radius: 10px; background: var(--surface2); margin: 8px 0 4px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 60; background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: 14px; max-width: calc(100% - 32px); }
+@media (prefers-reduced-motion: no-preference) { .card { transition: border-color .15s; } }
+</style>
+
+
+<section class="auth-screen" id="authScreen">
+  <div class="auth-card">
+    <div class="auth-brand">◆ Campus Lost &amp; Found</div>
+    <p class="auth-sub">A student-only space to report and track lost &amp; found items.</p>
+    <div id="loginPanel">
+      <h1>Welcome back</h1><p class="auth-sub">Login with your registered email or USN.</p>
+      <form id="loginForm">
+        <div class="auth-grid">
+          <label class="full"><span>Email ID or USN Number</span><input id="loginId" type="text" autocomplete="username" required placeholder="Enter email or USN"></label>
+          <label class="full"><span>Password</span><input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Enter password"></label>
+        </div>
+        <p class="auth-error" id="loginError" hidden></p>
+        <button class="btn primary" style="width:100%;margin-top:16px" type="submit">Login</button>
+      </form>
+      <p class="auth-switch">New student? <button type="button" id="showSignup">Create account</button></p>
+    </div>
+    <div id="signupPanel" hidden>
+      <h1>Create student account</h1><p class="auth-sub">Enter your college details to register.</p>
+      <form id="signupForm">
+        <div class="auth-grid">
+          <label class="full"><span>Full Name</span><input id="regName" type="text" autocomplete="name" required maxlength="80" placeholder="Enter full name"></label>
+          <label><span>Mobile Number</span><input id="regMobile" type="tel" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" required placeholder="10-digit mobile"></label>
+          <label><span>USN Number</span><input id="regUsn" type="text" required maxlength="20" placeholder="e.g. 4XX24CS001"></label>
+          <label class="full"><span>Correct Email ID</span><input id="regEmail" type="email" autocomplete="email" required placeholder="name@example.com"></label>
+          <label class="full"><span>Department</span><select id="regDept" required><option value="">Select department</option><option value="CSE">Computer Science and Engineering (CSE)</option><option value="ISE">Information Science and Engineering (ISE)</option><option value="ECE">Electronics and Communication (ECE)</option><option value="EEE">Electrical and Electronics (EEE)</option><option value="Civil">Civil Engineering</option><option value="Mechanical">Mechanical Engineering</option><option value="AI & ML">Artificial Intelligence &amp; Machine Learning</option><option value="Other">Other</option></select></label>
+          <label><span>Password</span><input id="regPassword" type="password" minlength="6" autocomplete="new-password" required placeholder="At least 6 characters"></label>
+          <label><span>Confirm Password</span><input id="regConfirm" type="password" minlength="6" autocomplete="new-password" required placeholder="Re-enter password"></label>
+        </div>
+        <p class="auth-error" id="signupError" hidden></p>
+        <button class="btn primary" style="width:100%;margin-top:16px" type="submit">Create account</button>
+      </form>
+      <p class="auth-switch">Already registered? <button type="button" id="showLogin">Login</button></p>
+    </div>
+    <p class="auth-sub" style="margin:18px 0 0;font-size:12px">Demo note: this prototype stores accounts only in this browser. It does not yet verify email with OTP or provide secure server-side authentication.</p>
+  </div>
+</section>
+
+<header class="top">
+  <div class="in">
+    <div class="brand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>
+      Campus Lost &amp; Found
+    </div>
+    <nav class="tabs" aria-label="Views">
+      <a class="tab" href="#explore" data-v="explore">Explore</a>
+      <a class="tab" href="#dashboard" data-v="dashboard">Dashboard</a>
+      <a class="tab" href="#help" data-v="help">How to use</a>
+    </nav>
+    <span id="signedInName" style="font-size:13px;color:var(--muted)"></span>
+    <button class="btn" id="logoutBtn" type="button">Logout</button>
+    <button class="btn primary" id="openForm" type="button">Report an item</button>
+  </div>
+</header>
+
+<main class="in">
+  <section id="view-explore">
+    <div class="pagehead"><h1>Explore reports</h1><p>Search lost and found items by place, category and date.</p></div>
+    <p class="note">Demo reports are shown for testing. New reports are saved only in this browser in this prototype. New here? Read <a href="#help">How to use</a>.</p>
+    <div class="filters">
+      <label class="field search"><span>Search</span><input type="search" id="q" placeholder="Bag, calculator, ID card, keys…" autocomplete="off"></label>
+      <label class="field"><span>Category</span><select id="fCat"></select></label>
+      <label class="field"><span>Place</span><select id="fLoc"></select></label>
+      <label class="field"><span>Status</span><select id="fStatus"></select></label>
+      <label class="field"><span>Sort by</span><select id="fSort"><option value="new">Newest first</option><option value="old">Oldest first</option></select></label>
+    </div>
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="Report type">
+        <button type="button" data-t="all" aria-pressed="true">All</button>
+        <button type="button" data-t="lost" aria-pressed="false">Lost</button>
+        <button type="button" data-t="found" aria-pressed="false">Found</button>
+      </div>
+      <span class="count" id="count" aria-live="polite"></span>
+    </div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <section id="view-dashboard" hidden>
+    <div class="pagehead"><h1>Dashboard</h1><p id="dashSub"></p></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="panels">
+      <div class="panel wide">
+        <h2>Reports in the last 14 days</h2>
+        <p class="sub" id="chartSub"></p>
+        <div class="chart" id="chart"></div>
+        <div class="legend"><span><i style="background:var(--lost)"></i>Lost reports</span><span><i style="background:var(--found)"></i>Found items handed in</span></div>
+      </div>
+      <div class="panel">
+        <h2>Where reports stand</h2>
+        <p class="sub">Every report moves from Lost or Found, to Claimed, to Returned.</p>
+        <div class="stackbar" id="stack"></div>
+        <div class="legend" id="stackLegend"></div>
+      </div>
+      <div class="panel">
+        <h2>Open reports by category</h2>
+        <p class="sub">Items still waiting to be matched or collected.</p>
+        <div class="hbars" id="byCat"></div>
+      </div>
+      <div class="panel">
+        <h2>Hotspots</h2>
+        <p class="sub">Places with the most reports.</p>
+        <div class="hbars" id="byLoc"></div>
+      </div>
+      <div class="panel">
+        <h2>Possible matches to review</h2>
+        <p class="sub">Open lost reports with a found item of the same category nearby in place or date.</p>
+        <ul class="list" id="matchList"></ul>
+      </div>
+      <div class="panel wide">
+        <h2>Recent activity</h2>
+        <p class="sub">Latest changes across all reports.</p>
+        <ul class="list" id="activity"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-help" hidden>
+    <div class="pagehead"><h1>How to use</h1><p>Three jobs, three short routes. Pick the one that fits you.</p></div>
+    <div class="panels">
+      <div class="panel">
+        <h2>I lost something</h2>
+        <p class="sub">Check whether someone already handed it in.</p>
+        <ol class="steps">
+          <li>Open <a href="#explore">Explore</a> and type the item or place in Search. Tap <b>Found</b> to see only handed-in items.</li>
+          <li>Tap a card to read the details. If it looks like yours, go to the place written on the card and describe it.</li>
+          <li>Not there yet? Tap <b>Report an item</b>, choose <b>I lost something</b>, fill the form and submit.</li>
+          <li>Open your report later. If a found item of the same category turns up nearby, it appears under <b>Possible matches</b>.</li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h2>I found something</h2>
+        <p class="sub">Put it on record so the owner can find it.</p>
+        <ol class="steps">
+          <li>Tap <b>Report an item</b> and choose <b>I found something</b>.</li>
+          <li>Write what it is and where it is kept now, for example "with the library desk". Keep one detail back, like a sticker or a name inside.</li>
+          <li>When the owner comes, ask for that hidden detail. If it matches, open the report and tap <b>Mark as claimed</b>.</li>
+          <li>After you hand it over, tap <b>Mark as returned to owner</b>.</li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h2>I manage the system (admin)</h2>
+        <p class="sub">Use the <a href="#dashboard">Dashboard</a> to see what needs attention.</p>
+        <ol class="steps">
+          <li>The top tiles show how many items are still lost, waiting for owners, or claimed but not handed over.</li>
+          <li><b>Possible matches to review</b> lists lost reports that have a likely found item. Tap <b>Review</b> to open it and compare.</li>
+          <li><b>Hotspots</b> and <b>category</b> bars show where things go missing most, so you can place notice boards or a lost-property desk there.</li>
+          <li><b>Recent activity</b> shows the latest changes across all reports.</li>
+        </ol>
+      </div>
+      <div class="panel">
+        <h2>What the statuses mean</h2>
+        <p class="sub">Every report moves in one direction.</p>
+        <ul class="list">
+          <li><div class="what"><span class="pill lost">Lost</span> An owner reported it missing.</div></li>
+          <li><div class="what"><span class="pill found">Found</span> Someone handed it in. It is waiting for its owner.</div></li>
+          <li><div class="what"><span class="pill claimed">Claimed</span> An owner has proved it is theirs. Not yet handed over.</div></li>
+          <li><div class="what"><span class="pill returned">Returned</span> The item is back with its owner. The report is closed.</div></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="in"><span>Report numbers look like LF-0101.</span><button type="button" id="reset">Reset example data</button></footer>
+
+<div class="overlay" id="detail" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dTitle"><button class="close" type="button" data-close aria-label="Close">&times;</button><div id="detailBody"></div></div></div>
+
+<div class="overlay" id="form" hidden>
+  <form class="sheet" id="reportForm" role="dialog" aria-modal="true" aria-labelledby="fTitle" novalidate>
+    <button class="close" type="button" data-close aria-label="Close">&times;</button>
+    <h2 id="fTitle">Report an item</h2>
+    <p class="muted">Add what you lost, or what you found and where it is kept.</p>
+    <div class="formgrid">
+      <div class="full">
+        <div class="seg" role="group" aria-label="Report kind">
+          <button type="button" data-k="lost" aria-pressed="true">I lost something</button>
+          <button type="button" data-k="found" aria-pressed="false">I found something</button>
+        </div>
+      </div>
+      <label class="field full"><span>Item name</span><input type="text" id="rTitle" maxlength="80" placeholder="e.g. Black backpack with a Dell sticker"><div class="err" id="rErr" hidden>Enter the item name.</div></label>
+      <label class="field"><span>Category</span><select id="rCat"></select></label>
+      <label class="field"><span>Place</span><select id="rLoc"></select></label>
+      <label class="field"><span>Date</span><input type="date" id="rDate"></label>
+      <label class="field"><span>Your name (optional)</span><input type="text" id="rBy" maxlength="40" placeholder="e.g. Anitha S."></label>
+      <label class="field full"><span id="rDescLabel">Description</span><textarea id="rDesc" maxlength="240" placeholder="Colour, brand, marks, what is inside. Keep one detail back to verify the owner."></textarea></label>
+      <div class="field full">
+        <span id="rImgLabel">Photo (optional)</span>
+        <input type="file" id="rImg" accept="image/*" aria-labelledby="rImgLabel">
+        <div class="preview" id="rPrev" hidden><img id="rPrevImg" alt="Preview of the selected photo"><button class="btn small" type="button" id="rImgRm">Remove photo</button></div>
+      </div>
+    </div>
+    <div class="actions"><button class="btn primary" type="submit">Submit report</button><button class="btn" type="button" data-close>Cancel</button></div>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://wqpwoegmeakwynlfuxyj.supabase.co";
+const SUPABASE_KEY = "sb_publishable_haM_MbDK8lq_kpG6hhKpDg_epYszxMw";
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+</script>
+
+<script>
+(function () {
+  var DAY = 86400000;
+  var CATS = [['ID','ID & cards'],['ELX','Electronics'],['BAG','Bags'],['KEY','Keys'],['BK','Books & notes'],['WLT','Wallets'],['CLT','Clothing'],['OTH','Other']];
+  var LOCS = ['Library','Canteen','Main block','Hostel','Bus stand','Ground','Computer lab','Parking'];
+  var STATUSES = ['Lost','Found','Claimed','Returned'];
+  var KEY = 'lf-items-v1';
+  function sod(t) { var d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); }
+  var TODAY = sod(Date.now());
+  function $(id) { return document.getElementById(id); }
+
+  /* ---------- student account demo authentication ---------- */
+  var USERS_KEY = 'lf-student-users-v1';
+  var SESSION_KEY = 'lf-student-session-v1';
+  var currentUser = null;
+  function readUsers() { try { var u = JSON.parse(localStorage.getItem(USERS_KEY) || '[]'); return Array.isArray(u) ? u : []; } catch (e) { return []; } }
+  function setAuthView(which) {
+    $('loginPanel').hidden = which !== 'login'; $('signupPanel').hidden = which !== 'signup';
+    $('loginError').hidden = true; $('signupError').hidden = true;
+  }
+  function enterApp(user) {
+    currentUser = user; document.body.classList.add('authenticated'); $('authScreen').hidden = true;
+    $('signedInName').textContent = 'Hi, ' + user.name;
+  }
+  $('showSignup').addEventListener('click', function () { setAuthView('signup'); });
+  $('showLogin').addEventListener('click', function () { setAuthView('login'); });
+  $('signupForm').addEventListener('submit', async function (e) {
+  e.preventDefault();
+
+  var name = $('regName').value.trim();
+  var mobile = $('regMobile').value.trim();
+  var usn = $('regUsn').value.trim().toUpperCase();
+  var email = $('regEmail').value.trim().toLowerCase();
+  var dept = $('regDept').value;
+  var password = $('regPassword').value;
+  var confirm = $('regConfirm').value;
+
+  var err = $('signupError');
+  err.hidden = false;
+
+  if (!/^[6-9][0-9]{9}$/.test(mobile)) {
+    err.textContent = 'Enter a valid mobile number.';
+    return;
+  }
+
+  if (password.length < 6) {
+    err.textContent = 'Password must contain at least 6 characters.';
+    return;
+  }
+
+  if (password !== confirm) {
+    err.textContent = 'Passwords do not match.';
+    return;
+  }
+
+  try {
+    var result = await supabaseClient.auth.signUp({
+      email: email,
+      password: password,
+      options: {
+        data: {
+          full_name: name,
+          mobile: mobile,
+          usn: usn,
+          department: dept
+        }
+      }
+    });
+
+    if (result.error) {
+      err.textContent = result.error.message;
+      return;
+    }
+
+    $('signupForm').reset();
+    setAuthView('login');
+    $('loginId').value = email;
+    $('loginError').hidden = false;
+    $('loginError').textContent =
+      'Account created! Please check your email for confirmation.';
+
+  } catch (error) {
+    err.textContent = error.message;
+  }
+});
+
+$('loginForm').addEventListener('submit', async function (e) {
+  e.preventDefault();
+
+  var id = $('loginId').value.trim();
+  var password = $('loginPassword').value;
+  var err = $('loginError');
+
+  err.hidden = false;
+
+  try {
+    var result = await supabaseClient.auth.signInWithPassword({
+      email: id,
+      password: password
+    });
+
+    if (result.error) {
+      err.textContent = result.error.message;
+      return;
+    }
+
+    var user = result.data.user;
+
+    var profile = {
+      name: user.user_metadata.full_name || 'Student',
+      email: user.email,
+      mobile: user.user_metadata.mobile || '',
+      usn: user.user_metadata.usn || '',
+      dept: user.user_metadata.department || ''
+    };
+
+    enterApp(profile);
+
+  } catch (error) {
+    err.textContent = error.message;
+  }
+});
+
+$('logoutBtn').addEventListener('click', async function () {
+  await supabaseClient.auth.signOut();
+
+  currentUser = null;
+  document.body.classList.remove('authenticated');
+  $('authScreen').hidden = false;
+
+  $('loginForm').reset();
+  setAuthView('login');
+});
+
+(async function () {
+  var result = await supabaseClient.auth.getSession();
+
+  if (result.data.session) {
+    var user = result.data.session.user;
+
+    var profile = {
+      name: user.user_metadata.full_name || 'Student',
+      email: user.email,
+      mobile: user.user_metadata.mobile || '',
+      usn: user.user_metadata.usn || '',
+      dept: user.user_metadata.department || ''
+    };
+
+    enterApp(profile);
+  }
+})();
+
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function catName(k) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === k) return CATS[i][1]; return k; }
+  function fmt(t) { return new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); }
+  function agoDays(t) { var n = Math.round((TODAY - sod(t)) / DAY); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n + ' days ago'; }
+
+
+  var items = [];
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) {
+        var p = JSON.parse(raw);
+        if (Array.isArray(p)) return p;
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(items));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  items = load();
+
+  /* ---------- selects ---------- */
+  function fillSelect(el, first, opts) {
+    el.innerHTML = (first ? '<option value="">' + first + '</option>' : '') + opts.map(function (o) { return '<option value="' + esc(o[0]) + '">' + esc(o[1]) + '</option>'; }).join('');
+  }
+  fillSelect($('fCat'), 'All categories', CATS);
+  fillSelect($('fLoc'), 'All places', LOCS.map(function (l) { return [l, l]; }));
+  fillSelect($('fStatus'), 'All statuses', STATUSES.map(function (s) { return [s, s]; }));
+  fillSelect($('rCat'), '', CATS);
+  fillSelect($('rLoc'), '', LOCS.map(function (l) { return [l, l]; }));
+
+  /* ---------- explore ---------- */
+  var F = { q: '', t: 'all', cat: '', loc: '', status: '', sort: 'new' };
+  function pillHtml(s) { return '<span class="pill ' + s.toLowerCase() + '">' + s + '</span>'; }
+  function cardHtml(it) {
+    return '<button class="card" type="button" data-id="' + it.id + '"><div class="tagrow"><span class="code">' + it.id + '</span>' + pillHtml(it.status) + '</div>' +
+      (it.img ? '<img class="thumb" src="' + esc(it.img) + '" alt="Photo of ' + esc(it.title) + '" loading="lazy">' : '') + '<h3>' + esc(it.title) + '</h3><p class="meta">' + esc(it.loc) + ' · ' + fmt(it.date) + '</p><p class="desc">' + esc(it.desc || 'No description added.') + '</p>' +
+      '<div class="foot">' + (it.type === 'lost' ? 'Lost report' : 'Found item') + ' · ' + esc(catName(it.cat)) + '</div></button>';
+  }
+  function renderExplore() {
+    var q = F.q.trim().toLowerCase();
+    var list = items.filter(function (it) {
+      if (F.t !== 'all' && it.type !== F.t) return false;
+      if (F.cat && it.cat !== F.cat) return false;
+      if (F.loc && it.loc !== F.loc) return false;
+      if (F.status && it.status !== F.status) return false;
+      if (q && (it.title + ' ' + it.desc + ' ' + it.loc + ' ' + catName(it.cat) + ' ' + it.id).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+    list.sort(function (a, b) {
+  return F.sort === 'new'
+    ? b.date - a.date || String(b.id).localeCompare(String(a.id))
+    : a.date - b.date || String(a.id).localeCompare(String(b.id));
+});
+    $('count').textContent = list.length + (list.length === 1 ? ' report' : ' reports');
+    $('grid').innerHTML = list.length ? list.map(cardHtml).join('') : '<div class="empty" style="grid-column:1/-1">No reports match these filters. Clear a filter or report the item yourself.</div>';
+  }
+  $('q').addEventListener('input', function (e) { F.q = e.target.value; renderExplore(); });
+  $('fCat').addEventListener('change', function (e) { F.cat = e.target.value; renderExplore(); });
+  $('fLoc').addEventListener('change', function (e) { F.loc = e.target.value; renderExplore(); });
+  $('fStatus').addEventListener('change', function (e) { F.status = e.target.value; renderExplore(); });
+  $('fSort').addEventListener('change', function (e) { F.sort = e.target.value; renderExplore(); });
+  document.querySelectorAll('.toolbar .seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      F.t = b.getAttribute('data-t');
+      document.querySelectorAll('.toolbar .seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      renderExplore();
+    });
+  });
+$('grid').addEventListener('click', function (e) {
+  var c = e.target.closest('.card');
+
+  if (c) {
+    openDetail(c.getAttribute('data-id'));
+  }
+});  
+  /* ---------- matching ---------- */
+  function matchesFor(it) {
+    if (it.status === 'Claimed' || it.status === 'Returned') return [];
+    var wantType = it.type === 'lost' ? 'found' : 'lost';
+    var wantStatus = it.type === 'lost' ? 'Found' : 'Lost';
+    return items.map(function (o) {
+      if (o.type !== wantType || o.status !== wantStatus || o.cat !== it.cat || o.id === it.id) return null;
+      var s = 2 + (o.loc === it.loc ? 2 : 0) + (Math.abs(o.date - it.date) <= 2 * DAY ? 1 : 0);
+      return s >= 3 ? { o: o, s: s } : null;
+    }).filter(Boolean).sort(function (a, b) { return b.s - a.s; });
+  }
+
+  /* ---------- detail ---------- */
+  var openId = null;
+  function byId(id) {
+  for (var i = 0; i < items.length; i++) {
+    if (String(items[i].id) === String(id)) {
+      return items[i];
+    }
+  }
+  return null;
+}
+  function openDetail(id) {
+    var it = byId(id);
+
+
+
+if (!it) return;
+    openId = id;
+    var ms = matchesFor(it);
+    var actions = '';
+    if (it.type === 'lost' && it.status === 'Lost') actions = '<button class="btn primary" type="button" data-act="Returned" data-text="Owner recovered the item">Mark as recovered</button>';
+    if (it.type === 'found' && it.status === 'Found') actions = '<button class="btn primary" type="button" data-act="Claimed" data-text="Owner claimed the item">Mark as claimed</button>';
+    if (it.type === 'found' && it.status === 'Claimed') actions = '<button class="btn primary" type="button" data-act="Returned" data-text="Item returned to the owner">Mark as returned to owner</button>';
+    var logs = it.log.slice().sort(function (a, b) { return b.at - a.at; }).map(function (l) { return '<li>' + esc(l.text) + ' <span>· ' + agoDays(l.at) + '</span></li>'; }).join('');
+    var mh = ms.length ? '<h3>Possible matches</h3><ul class="list">' + ms.map(function (m) {
+      return '<li><div class="what"><b>' + esc(m.o.title) + '</b><div class="when">' + m.o.id + ' · ' + esc(m.o.loc) + ' · ' + fmt(m.o.date) + '</div></div><button class="btn small" type="button" data-open="' + m.o.id + '">View</button></li>';
+    }).join('') + '</ul>' : '';
+    $('detailBody').innerHTML =
+      '<div class="tagrow" style="padding-right:44px"><span class="code">' + it.id + '</span>' + pillHtml(it.status) + '</div>' +
+      '<h2 id="dTitle">' + esc(it.title) + '</h2>' +
+      (it.img ? '<img class="shot" src="' + esc(it.img) + '" alt="Photo of ' + esc(it.title) + '">' : '') +
+      '<dl class="facts"><dt>Report</dt><dd>' + (it.type === 'lost' ? 'Lost by an owner' : 'Found and handed in') + '</dd><dt>Category</dt><dd>' + esc(catName(it.cat)) + '</dd><dt>Place</dt><dd>' + esc(it.loc) + '</dd><dt>Date</dt><dd>' + fmt(it.date) + '</dd><dt>Reported by</dt><dd>' + esc(it.by || 'Not given') + '</dd></dl>' +
+      '<p>' + esc(it.desc || 'No description added.') + '</p>' + mh +
+      '<h3>History</h3><ul class="logs">' + logs + '</ul>' +
+      '<div class="actions">' + actions + '<button class="btn" type="button" data-close>Close</button></div>';
+    $('detail').hidden = false;
+    $('detail').querySelector('.close').focus();
+  }
+ 
+$('detail').addEventListener('click', async function (e) {
+  if (e.target === $('detail') || e.target.hasAttribute('data-close')) {
+    closeAll();
+    return;
+  }
+
+  var op = e.target.closest('[data-open]');
+  if (op) {
+    openDetail(op.getAttribute('data-open'));
+    return;
+  }
+
+  var ac = e.target.closest('[data-act]');
+
+  if (ac && openId) {
+    var it = byId(openId);
+    if (!it) return;
+
+    var newStatus = ac.getAttribute('data-act');
+
+    try {
+      var result = await supabaseClient
+        .from('items')
+        .update({ status: newStatus })
+        .eq('id', openId)
+        .select()
+        .single();
+
+      if (result.error) {
+        toast('Status update failed: ' + result.error.message);
+        return;
+      }
+
+      it.status = newStatus;
+      it.log.push({
+        at: Date.now(),
+        text: ac.getAttribute('data-text')
+      });
+
+      renderAll();
+      openDetail(openId);
+      toast(it.id + ' is now ' + it.status);
+
+    } catch (error) {
+      toast('Update failed: ' + error.message);
+    }
+  }
+});
+
+  /* ---------- report form ---------- */
+  var pendingImg = '';
+  var pendingFile = null;
+  function clearImg() { pendingImg = ''; pendingFile = null; $('rImg').value = ''; $('rPrev').hidden = true; $('rPrevImg').removeAttribute('src'); }
+  $('rImgRm').addEventListener('click', clearImg);
+  $('rImg').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    if (!/^image\//.test(f.type)) { toast('Choose an image file'); clearImg(); return; }
+    pendingFile = f;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var s = Math.min(1, 640 / Math.max(im.width, im.height));
+        var c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        pendingImg = c.toDataURL('image/jpeg', 0.72);
+        $('rPrevImg').src = pendingImg; $('rPrev').hidden = false;
+      };
+      im.onerror = function () { toast('That image could not be read'); clearImg(); };
+      im.src = fr.result;
+    };
+    fr.readAsDataURL(f);
+  });
+  var kind = 'lost';
+  function setKind(k) {
+    kind = k;
+    document.querySelectorAll('#reportForm .seg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === k)); });
+    $('rDesc').placeholder = k === 'lost' ? 'Colour, brand, marks, what is inside.' : 'Colour, brand, marks, and where the item is kept now. Keep one detail back to verify the owner.';
+  }
+  document.querySelectorAll('#reportForm .seg button').forEach(function (b) { b.addEventListener('click', function () { setKind(b.getAttribute('data-k')); }); });
+  function dateInputValue(t) { var d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  $('openForm').addEventListener('click', function () {
+    $('reportForm').reset(); clearImg(); setKind('lost'); $('rErr').hidden = true; if (currentUser) $('rBy').value = currentUser.name;
+    $('rDate').value = dateInputValue(TODAY); $('rDate').max = dateInputValue(TODAY);
+    $('form').hidden = false; $('rTitle').focus();
+  });
+  $('form').addEventListener('click', function (e) { if (e.target === $('form') || e.target.hasAttribute('data-close')) closeAll(); });
+ 
+$('reportForm').addEventListener('submit', async function (e) {
+  e.preventDefault();
+
+  var title = $('rTitle').value.trim();
+
+  if (!title) {
+    $('rErr').hidden = false;
+    $('rTitle').focus();
+    return;
+  }
+
+  var dv = $('rDate').value;
+  var date = dv
+    ? sod(new Date(dv + 'T00:00:00').getTime())
+    : TODAY;
+
+  if (date > TODAY) date = TODAY;
+
+  var by = $('rBy').value.trim() ||
+    (currentUser && currentUser.name) || '';
+
+  var err = $('rErr');
+  err.hidden = true;
+
+  try {
+    var userResult = await supabaseClient.auth.getUser();
+
+    if (userResult.error || !userResult.data.user) {
+      err.textContent = 'Please login again.';
+      err.hidden = false;
+      return;
+    }
+var imagePath = null;
+
+if (pendingFile) {
+  var fileName = Date.now() + '-' + pendingFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  imagePath = userResult.data.user.id + '/' + fileName;
+
+  var uploadResult = await supabaseClient.storage
+    .from('item-images')
+    .upload(imagePath, pendingFile, {
+      contentType: pendingFile.type,
+      upsert: false
+    });
+
+  if (uploadResult.error) {
+    err.textContent = 'Image upload failed: ' + uploadResult.error.message;
+    err.hidden = false;
+    return;
+  }
+}
+    var result = await supabaseClient
+      .from('items')
+      .insert({
+        user_id: userResult.data.user.id,
+        item_name: title,
+        description: $('rDesc').value.trim(),
+        category: $('rCat').value,
+        item_type: kind,
+        location: $('rLoc').value,
+        item_date: new Date(date).toISOString().slice(0, 10),
+        status: kind === 'lost' ? 'Lost' : 'Found',
+        image_url: imagePath
+      })
+      .select()
+      .single();
+
+    if (result.error) {
+      err.textContent = result.error.message;
+      err.hidden = false;
+      return;
+    }
+
+    var row = result.data;
+    var imageUrl = null;
+
+if (imagePath) {
+  var signedResult = await supabaseClient.storage
+    .from('item-images')
+    .createSignedUrl(imagePath, 3600);
+
+  if (signedResult.error) {
+    console.error('Image URL error:', signedResult.error);
+  } else {
+    imageUrl = signedResult.data.signedUrl;
+  }
+}
+
+    var it = {
+      id: row.id,
+      type: row.item_type,
+      title: row.item_name,
+      cat: row.category,
+      loc: row.location,
+      date: date,
+      status: row.status,
+      desc: row.description || '',
+      by: by,
+      img: imageUrl,
+      log: [{
+        at: Date.now(),
+        text: (kind === 'lost' ? 'Reported lost' : 'Reported found') +
+          (by ? ' by ' + by : '')
+      }]
+    };
+
+    items.push(it);
+    closeAll();
+    renderAll();
+    toast('Report successfully saved online!');
+
+    if (location.hash === '#dashboard' || location.hash === '#help') {
+      window.addEventListener('hashchange', function once() {
+        window.removeEventListener('hashchange', once);
+        setTimeout(function () {
+          openDetail(it.id);
+        }, 0);
+      });
+      location.hash = 'explore';
+    } else {
+      openDetail(it.id);
+    }
+
+  } catch (error) {
+    err.textContent = error.message;
+    err.hidden = false;
+  }
+});
+
+  function closeAll() { $('detail').hidden = true; $('form').hidden = true; openId = null; }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
+  var tt;
+  function toast(msg) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(function () { t.hidden = true; }, 2600); }
+  $('reset').addEventListener('click', function () { items = seed(); save(); renderAll(); toast('Example data restored'); });
+
+  /* ---------- dashboard ---------- */
+  function count(fn) { return items.filter(fn).length; }
+  function hbars(el, rows, max) {
+    el.innerHTML = rows.length ? rows.map(function (r) {
+      return '<div class="hrow"><span>' + esc(r[0]) + '</span><div class="track"><div class="fill" style="width:' + (max ? Math.round(r[1] / max * 100) : 0) + '%"></div></div><b>' + r[1] + '</b></div>';
+    }).join('') : '<p class="muted">Nothing open right now.</p>';
+  }
+  function renderDash() {
+    var total = items.length, lost = count(function (i) { return i.status === 'Lost'; }), found = count(function (i) { return i.status === 'Found'; });
+    var claimed = count(function (i) { return i.status === 'Claimed'; }), ret = count(function (i) { return i.status === 'Returned'; });
+    var rate = total ? Math.round(ret / total * 100) : 0;
+    $('dashSub').textContent = 'Live summary of ' + total + ' reports, as of ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+    $('kpis').innerHTML =
+      '<div class="kpi"><div class="n">' + total + '</div><div class="l">Total reports</div></div>' +
+      '<div class="kpi alert"><div class="n">' + lost + '</div><div class="l">Still lost</div></div>' +
+      '<div class="kpi"><div class="n">' + found + '</div><div class="l">Found, waiting for owner</div></div>' +
+      '<div class="kpi"><div class="n">' + claimed + '</div><div class="l">Claimed, not yet handed over</div></div>' +
+      '<div class="kpi good"><div class="n">' + rate + '%</div><div class="l">Returned to owners (' + ret + ')</div></div>';
+
+    var days = []; for (var i = 13; i >= 0; i--) days.push(TODAY - i * DAY);
+    var data = days.map(function (d) { return { d: d, l: count(function (x) { return x.date === d && x.type === 'lost'; }), f: count(function (x) { return x.date === d && x.type === 'found'; }) }; });
+    var max = Math.max(4, Math.max.apply(null, data.map(function (x) { return x.l + x.f; })));
+    max = Math.ceil(max / 4) * 4;
+    var inRange = data.reduce(function (s, x) { return s + x.l + x.f; }, 0);
+    $('chartSub').textContent = inRange + ' reports in 14 days. One column per day, ending today.';
+    $('chart').innerHTML =
+      '<div class="yax"><span>' + max + '</span><span>' + (max / 2) + '</span><span>0</span></div>' +
+      '<div class="plot" role="img" aria-label="Daily reports for the last 14 days">' + data.map(function (x) {
+        return '<div class="col" title="' + fmt(x.d) + ': ' + x.l + ' lost, ' + x.f + ' found"><i class="f" style="height:' + (x.f / max * 100) + '%"></i><i class="l" style="height:' + (x.l / max * 100) + '%"></i></div>';
+      }).join('') + '</div>' +
+      '<div class="xax">' + data.map(function (x, k) { return '<span class="' + (k === 13 ? 'today' : '') + '">' + new Date(x.d).getDate() + '</span>'; }).join('') + '</div>';
+
+    var cols = { Lost: 'var(--lost)', Found: 'var(--found)', Claimed: 'var(--claimed)', Returned: 'var(--returned)' };
+    var counts = { Lost: lost, Found: found, Claimed: claimed, Returned: ret };
+    $('stack').innerHTML = STATUSES.map(function (s) { return counts[s] ? '<i style="width:' + (counts[s] / total * 100) + '%;background:' + cols[s] + '" title="' + s + ': ' + counts[s] + '"></i>' : ''; }).join('');
+    $('stackLegend').innerHTML = STATUSES.map(function (s) { return '<span><i style="background:' + cols[s] + '"></i>' + s + ' ' + counts[s] + '</span>'; }).join('');
+
+    var open = items.filter(function (x) { return x.status === 'Lost' || x.status === 'Found'; });
+    var cc = CATS.map(function (c) { return [c[1], open.filter(function (x) { return x.cat === c[0]; }).length]; }).filter(function (r) { return r[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
+    hbars($('byCat'), cc, cc.length ? cc[0][1] : 0);
+    var lc = LOCS.map(function (l) { return [l, items.filter(function (x) { return x.loc === l; }).length]; }).filter(function (r) { return r[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6);
+    hbars($('byLoc'), lc, lc.length ? lc[0][1] : 0);
+
+    var ml = items.filter(function (x) { return x.type === 'lost' && x.status === 'Lost'; }).map(function (x) { return { it: x, ms: matchesFor(x) }; }).filter(function (p) { return p.ms.length; });
+    $('matchList').innerHTML = ml.length ? ml.map(function (p) {
+      return '<li><div class="what"><b>' + esc(p.it.title) + '</b><div class="when">' + p.it.id + ' may match ' + esc(p.ms[0].o.title) + ' (' + p.ms[0].o.id + ')</div></div><button class="btn small" type="button" data-open="' + p.it.id + '">Review</button></li>';
+    }).join('') : '<li class="muted">No open matches. New reports are compared automatically.</li>';
+
+    var acts = []; items.forEach(function (x) { x.log.forEach(function (l) { acts.push({ at: l.at, text: l.text, it: x }); }); });
+    acts.sort(function (a, b) { return b.at - a.at; });
+    $('activity').innerHTML = acts.slice(0, 6).map(function (a) {
+      return '<li><div class="what"><b>' + esc(a.it.title) + '</b><div class="when">' + esc(a.text) + ' · ' + a.it.id + '</div></div><span class="when">' + agoDays(a.at) + '</span></li>';
+    }).join('');
+  }
+  $('view-dashboard').addEventListener('click', function (e) { var o = e.target.closest('[data-open]'); if (o) openDetail(o.getAttribute('data-open')); });
+
+  /* ---------- routing ---------- */
+  function route() {
+    var v = location.hash === '#dashboard' ? 'dashboard' : location.hash === '#help' ? 'help' : 'explore';
+    $('view-explore').hidden = v !== 'explore'; $('view-dashboard').hidden = v !== 'dashboard'; $('view-help').hidden = v !== 'help';
+    document.querySelectorAll('.tab').forEach(function (a) { if (a.getAttribute('data-v') === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    window.scrollTo(0, 0);
+  }
+  function renderAll() { renderExplore(); renderDash(); }
+  window.addEventListener('hashchange', function () { closeAll(); route(); });
+  
+  (async function () {
+    try {
+      var result = await supabaseClient
+        .from('items')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (result.error) {
+        console.error(result.error);
+        toast('Could not load reports: ' + result.error.message);
+      } else {
+       items = await Promise.all(result.data.map(async function (row) {
+  var imageUrl = null;
+
+  if (row.image_url) {
+    var signedResult = await supabaseClient.storage
+      .from('item-images')
+      .createSignedUrl(row.image_url, 3600);
+
+    if (signedResult.error) {
+      console.error('Image loading error:', signedResult.error);
+    } else {
+      imageUrl = signedResult.data.signedUrl;
+    }
+  }
+
+  return {
+    id: row.id,
+    type: row.item_type,
+    title: row.item_name,
+    cat: row.category,
+    loc: row.location,
+    date: sod(new Date(row.item_date + 'T00:00:00').getTime()),
+    status: row.status,
+    desc: row.description || '',
+    by: '',
+    img: imageUrl,
+    log: [{
+      at: new Date(row.created_at).getTime(),
+      text: 'Reported ' + row.item_type
+    }]
+  };
+}));
+      }
+    } catch (error) {
+      console.error(error);
+      toast('Unable to load reports.');
+    }
+
+    renderAll();
+    route();
+  })();
+
+})();
+</script>
+
+</body>
+</html>
